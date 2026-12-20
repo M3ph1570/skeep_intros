@@ -1,0 +1,20 @@
+[
+  {
+    "guid": "3c9a7e14-2b60-4f18-9d55-71a0c8e4b2f6",
+    "name": "Native Intro Skipper",
+    "description": "Scans series episodes on CPU and exposes intro skip timestamps.",
+    "owner": "M3ph1570",
+    "overview": "Series-only intro detection and skip.",
+    "category": "General",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "Initial release.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/M3ph1570/skeep_intros/releases/download/v1.0.0.0/nativeintroskipper_1.0.0.0.zip",
+        "checksum": "00000000000000000000000000000000",
+        "timestamp": "2026-12-20T00:00:00Z"
+      }
+    ]
+  }
+]

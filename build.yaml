@@ -1,0 +1,13 @@
+---
+name: "Native Intro Skipper"
+guid: "3c9a7e14-2b60-4f18-9d55-71a0c8e4b2f6"
+version: "1.0.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+owner: "M3ph1570"
+overview: "Series-only intro detection and skip."
+description: "Scans series episodes on CPU and exposes intro skip timestamps."
+category: "General"
+artifacts:
+  - "Jellyfin.Plugin.NativeIntroSkipper.dll"
+changelog: "Initial release."
