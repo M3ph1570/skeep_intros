@@ -72,7 +72,7 @@ Only one scan runs at a time.
 
 ### Playback
 
-Jellyfin Web loads `GET /NativeIntroSkipper/skip-button.js` because the plugin injects that script into `/web/` HTML responses. Server web files are not modified.
+Jellyfin Web loads `GET /NativeIntroSkipper/skip-button.js` because the plugin injects that script into `/web/` HTML responses. Server web files are not modified. The injector asks Jellyfin for uncompressed HTML and strips `Content-Encoding` before writing the page, so browsers that request gzip still receive readable markup.
 
 During playback the script watches `PlaybackInfo` requests to learn the current item id, then calls `GET /NativeIntroSkipper/Episode/{episodeId}`. The endpoint returns timestamps only for `Episode` items that have both values.
 
@@ -191,7 +191,7 @@ Solo corre un escaneo a la vez.
 
 ### Reproducción
 
-Jellyfin Web carga `GET /NativeIntroSkipper/skip-button.js` porque el plugin inyecta ese script en las respuestas HTML de `/web/`. No se modifican los archivos web del servidor.
+Jellyfin Web carga `GET /NativeIntroSkipper/skip-button.js` porque el plugin inyecta ese script en las respuestas HTML de `/web/`. No se modifican los archivos web del servidor. El inyector pide a Jellyfin el HTML sin comprimir y quita `Content-Encoding` antes de escribir la página, para que los navegadores que piden gzip sigan recibiendo marcado legible.
 
 Durante la reproducción el script observa las peticiones `PlaybackInfo` para conocer el id del ítem actual y luego llama a `GET /NativeIntroSkipper/Episode/{episodeId}`. El endpoint devuelve marcas solo para ítems `Episode` que tienen ambos valores.
 

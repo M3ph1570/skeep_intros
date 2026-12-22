@@ -27,6 +27,9 @@ public sealed class IntroSkipperMiddleware
             return;
         }
 
+        // Rewriting a gzip body leaves Jellyfin Web unreadable for browsers.
+        context.Request.Headers.Remove("Accept-Encoding");
+
         var original = context.Response.Body;
         await using var buffer = new MemoryStream();
         context.Response.Body = buffer;
@@ -47,6 +50,7 @@ public sealed class IntroSkipperMiddleware
                 }
 
                 var bytes = Encoding.UTF8.GetBytes(html);
+                context.Response.Headers.Remove("Content-Encoding");
                 context.Response.ContentLength = bytes.Length;
                 context.Response.Body = original;
                 await original.WriteAsync(bytes);
