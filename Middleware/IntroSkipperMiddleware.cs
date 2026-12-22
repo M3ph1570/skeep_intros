@@ -19,6 +19,7 @@ public sealed class IntroSkipperMiddleware
     {
         var path = context.Request.Path.Value ?? string.Empty;
         var inject = path.StartsWith("/web", StringComparison.OrdinalIgnoreCase)
+            && !path.Contains("ConfigurationPage", StringComparison.OrdinalIgnoreCase)
             && HttpMethods.IsGet(context.Request.Method);
 
         if (!inject)

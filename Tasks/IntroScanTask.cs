@@ -1,3 +1,4 @@
+using Jellyfin.Plugin.NativeIntroSkipper.Api;
 using Jellyfin.Plugin.NativeIntroSkipper.Services;
 using MediaBrowser.Model.Tasks;
 
@@ -31,10 +32,11 @@ public sealed class IntroScanTask : IScheduledTask, IConfigurableScheduledTask
 
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
     {
+        var start = IntroSkipperController.NormalizeScanStartTime(Plugin.Instance?.Configuration.ScanStartTime);
         yield return new TaskTriggerInfo
         {
-            Type = TaskTriggerInfoType.IntervalTrigger,
-            IntervalTicks = TimeSpan.FromHours(24).Ticks
+            Type = TaskTriggerInfoType.DailyTrigger,
+            TimeOfDayTicks = TimeSpan.Parse(start).Ticks
         };
     }
 }

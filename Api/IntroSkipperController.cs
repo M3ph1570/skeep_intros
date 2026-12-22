@@ -45,7 +45,9 @@ public class IntroSkipperController : ControllerBase
         return Ok(new
         {
             enabledLibraryIds = config.EnabledLibraryIds,
+            analysisStartSeconds = config.AnalysisStartSeconds,
             analysisDurationMinutes = config.AnalysisDurationMinutes,
+            scanStartTime = NormalizeScanStartTime(config.ScanStartTime),
             minIntroDurationSeconds = config.MinIntroDurationSeconds,
             maxIntroDurationSeconds = config.MaxIntroDurationSeconds,
             ffmpegThreads = config.FFmpegThreads,
@@ -63,14 +65,28 @@ public class IntroSkipperController : ControllerBase
             return NotFound();
         }
 
-        configuration.AnalysisDurationMinutes = Math.Clamp(configuration.AnalysisDurationMinutes, 1, 60);
-        configuration.MinIntroDurationSeconds = Math.Clamp(configuration.MinIntroDurationSeconds, 5, 300);
-        configuration.MaxIntroDurationSeconds = Math.Clamp(configuration.MaxIntroDurationSeconds, configuration.MinIntroDurationSeconds, 600);
-        configuration.FFmpegThreads = Math.Clamp(configuration.FFmpegThreads, 1, 16);
-        configuration.AutoSkipMode = string.Equals(configuration.AutoSkipMode, "autoskip", StringComparison.OrdinalIgnoreCase) ? "autoskip" : "button";
-        configuration.EnabledLibraryIds ??= new List<string>();
-        Plugin.Instance.UpdateConfiguration(configuration);
-        return Ok(configuration);
+        var current = Plugin.Instance.Configuration;
+        current.EnabledLibraryIds = configuration.EnabledLibraryIds ?? new List<string>();
+        current.AnalysisStartSeconds = Math.Clamp(configuration.AnalysisStartSeconds, 0, 600);
+        current.AnalysisDurationMinutes = Math.Clamp(configuration.AnalysisDurationMinutes, 1, 60);
+        current.ScanStartTime = NormalizeScanStartTime(configuration.ScanStartTime);
+        current.MinIntroDurationSeconds = Math.Clamp(configuration.MinIntroDurationSeconds, 5, 300);
+        current.MaxIntroDurationSeconds = Math.Clamp(configuration.MaxIntroDurationSeconds, current.MinIntroDurationSeconds, 600);
+        current.FFmpegThreads = Math.Clamp(configuration.FFmpegThreads, 1, 16);
+        current.AutoSkipMode = string.Equals(configuration.AutoSkipMode, "autoskip", StringComparison.OrdinalIgnoreCase) ? "autoskip" : "button";
+        current.SkipKey = string.IsNullOrWhiteSpace(configuration.SkipKey) ? "s" : configuration.SkipKey.Trim();
+        Plugin.Instance.UpdateConfiguration(current);
+        return Ok(current);
+    }
+
+    internal static string NormalizeScanStartTime(string? value)
+    {
+        if (TimeSpan.TryParse(value, out var parsed) && parsed >= TimeSpan.Zero && parsed < TimeSpan.FromDays(1))
+        {
+            return parsed.ToString(@"hh\:mm");
+        }
+
+        return "03:00";
     }
 
     [HttpGet("Results")]
