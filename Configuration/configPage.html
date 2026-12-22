@@ -1,143 +1,224 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
-  <title>Native Intro Skipper</title>
+    <meta charset="utf-8" />
+    <title>Native Intro Skipper</title>
 </head>
 <body>
-  <div class="content-primary">
-    <h2>Native Intro Skipper</h2>
-    <p>Scans series libraries only. Movies, music, and books are ignored.</p>
+    <div id="NativeIntroSkipperConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <h2>Native Intro Skipper</h2>
+                <p>Escanea solo bibliotecas de series. Películas, música y libros se ignoran.</p>
 
-    <h3>Series libraries</h3>
-    <p>Select the series libraries to scan. New series libraries appear here after they are added.</p>
-    <div id="nis-libraries"></div>
+                <h3>Bibliotecas de series</h3>
+                <p>Marque las bibliotecas que se van a escanear. Las bibliotecas de series nuevas aparecen aquí al añadirlas. Si no hay ninguna marcada, no se escanea nada.</p>
+                <div id="nis-libraries"></div>
 
-    <h3>Performance</h3>
-    <label>Analysis duration (minutes)</label>
-    <input is="emby-input" id="nis-duration" type="number" min="1" max="60" />
-    <label>Minimum intro duration (seconds)</label>
-    <input is="emby-input" id="nis-min" type="number" min="5" max="300" />
-    <label>Maximum intro duration (seconds)</label>
-    <input is="emby-input" id="nis-max" type="number" min="5" max="600" />
-    <label>FFmpeg threads</label>
-    <input is="emby-input" id="nis-threads" type="number" min="1" max="16" />
-    <label>Skip mode</label>
-    <select is="emby-select" id="nis-mode">
-      <option value="button">Show Skip Intro button</option>
-      <option value="autoskip">Auto-skip intro</option>
-    </select>
-    <label>Skip key</label>
-    <input is="emby-input" id="nis-key" type="text" maxlength="12" />
+                <h3>Tiempo de revisión del intro</h3>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="nis-start">Segundo estimado en el que empieza la música del intro</label>
+                    <input is="emby-input" id="nis-start" type="number" min="0" max="600" />
+                    <div class="fieldDescription">El análisis de audio comienza en este segundo del episodio. Use 0 para empezar desde el inicio.</div>
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="nis-duration">Minutos de audio a revisar desde ese segundo</label>
+                    <input is="emby-input" id="nis-duration" type="number" min="1" max="60" />
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="nis-scan-time">Hora diaria del escaneo programado</label>
+                    <input is="emby-input" id="nis-scan-time" type="time" />
+                    <div class="fieldDescription">Hora local del servidor. La tarea Scan Series Intros usará este horario.</div>
+                </div>
 
-    <button is="emby-button" type="button" class="raised button-submit" id="nis-save">Save</button>
-    <button is="emby-button" type="button" id="nis-scan">Scan selected libraries</button>
-    <p id="nis-msg"></p>
+                <h3>Detección y reproducción</h3>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="nis-min">Duración mínima del intro (segundos)</label>
+                    <input is="emby-input" id="nis-min" type="number" min="5" max="300" />
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="nis-max">Duración máxima del intro (segundos)</label>
+                    <input is="emby-input" id="nis-max" type="number" min="5" max="600" />
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="nis-threads">Hilos de FFmpeg</label>
+                    <input is="emby-input" id="nis-threads" type="number" min="1" max="16" />
+                </div>
+                <div class="selectContainer">
+                    <label class="selectLabel" for="nis-mode">Modo de salto</label>
+                    <select is="emby-select" id="nis-mode" class="emby-select-withcolor emby-select">
+                        <option value="button">Mostrar botón Saltar intro</option>
+                        <option value="autoskip">Saltar el intro automáticamente</option>
+                    </select>
+                </div>
+                <div class="inputContainer">
+                    <label class="inputLabel inputLabelUnfocused" for="nis-key">Tecla de salto</label>
+                    <input is="emby-input" id="nis-key" type="text" maxlength="12" />
+                </div>
 
-    <h3>Detected intros</h3>
-    <div id="nis-results"></div>
-  </div>
-  <script>
-    (function () {
-      function load() {
-        Promise.all([
-          ApiClient.getJSON(ApiClient.getUrl('NativeIntroSkipper/Libraries')),
-          ApiClient.getJSON(ApiClient.getUrl('NativeIntroSkipper/Configuration')),
-          ApiClient.getJSON(ApiClient.getUrl('NativeIntroSkipper/Results'))
-        ]).then(function (parts) {
-          var libraries = parts[0] || [];
-          var config = parts[1] || {};
-          var results = parts[2] || [];
-          document.getElementById('nis-libraries').innerHTML = libraries.map(function (lib) {
-            return '<label><input type="checkbox" data-lib="' + lib.id + '"' + (lib.enabled ? ' checked' : '') + '> ' + lib.name + '</label><br>';
-          }).join('') || '<p>No series libraries were found.</p>';
-          document.getElementById('nis-duration').value = config.analysisDurationMinutes || 10;
-          document.getElementById('nis-min').value = config.minIntroDurationSeconds || 15;
-          document.getElementById('nis-max').value = config.maxIntroDurationSeconds || 180;
-          document.getElementById('nis-threads').value = config.ffmpegThreads || 2;
-          document.getElementById('nis-mode').value = config.autoSkipMode || 'button';
-          document.getElementById('nis-key').value = config.skipKey || 's';
-          renderResults(results);
-        });
-      }
+                <div>
+                    <button is="emby-button" type="button" class="raised button-submit emby-button" id="nis-save"><span>Guardar</span></button>
+                    <button is="emby-button" type="button" class="raised emby-button" id="nis-scan"><span>Escanear bibliotecas seleccionadas</span></button>
+                </div>
+                <p id="nis-msg"></p>
 
-      function renderResults(results) {
-        var root = document.getElementById('nis-results');
-        if (!results.length) {
-          root.innerHTML = '<p>No episodes have been analyzed yet.</p>';
-          return;
-        }
-        root.innerHTML = results.map(function (row) {
-          var start = row.introStart == null ? '' : row.introStart;
-          var end = row.introEnd == null ? '' : row.introEnd;
-          return '<div style="margin:0.4rem 0">'
-            + '<strong>' + (row.seriesName || '') + '</strong> S' + row.seasonNumber + ' · ' + (row.episodeName || '')
-            + ' <input data-start="' + row.episodeId + '" type="number" step="0.1" value="' + start + '" style="width:5rem">'
-            + ' <input data-end="' + row.episodeId + '" type="number" step="0.1" value="' + end + '" style="width:5rem">'
-            + ' <button is="emby-button" type="button" data-save="' + row.episodeId + '">Save</button>'
-            + ' <button is="emby-button" type="button" data-del="' + row.episodeId + '">Delete</button>'
-            + ' <span>' + (row.status || '') + '</span></div>';
-        }).join('');
-        Array.prototype.forEach.call(root.querySelectorAll('[data-save]'), function (btn) {
-          btn.onclick = function () {
-            var id = btn.getAttribute('data-save');
-            ApiClient.ajax({
-              type: 'POST',
-              url: ApiClient.getUrl('NativeIntroSkipper/Episode/' + id),
-              data: JSON.stringify({
-                introStart: parseFloat(document.querySelector('[data-start="' + id + '"]').value),
-                introEnd: parseFloat(document.querySelector('[data-end="' + id + '"]').value)
-              }),
-              contentType: 'application/json'
-            }).then(load);
-          };
-        });
-        Array.prototype.forEach.call(root.querySelectorAll('[data-del]'), function (btn) {
-          btn.onclick = function () {
-            ApiClient.ajax({
-              type: 'DELETE',
-              url: ApiClient.getUrl('NativeIntroSkipper/Episode/' + btn.getAttribute('data-del'))
-            }).then(load);
-          };
-        });
-      }
+                <h3>Intros detectados</h3>
+                <div id="nis-results"></div>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                var page = document.querySelector('#NativeIntroSkipperConfigPage');
 
-      document.getElementById('nis-save').onclick = function () {
-        var ids = [];
-        Array.prototype.forEach.call(document.querySelectorAll('[data-lib]'), function (box) {
-          if (box.checked) ids.push(box.getAttribute('data-lib'));
-        });
-        ApiClient.ajax({
-          type: 'POST',
-          url: ApiClient.getUrl('NativeIntroSkipper/Configuration'),
-          data: JSON.stringify({
-            enabledLibraryIds: ids,
-            analysisDurationMinutes: parseInt(document.getElementById('nis-duration').value, 10),
-            minIntroDurationSeconds: parseInt(document.getElementById('nis-min').value, 10),
-            maxIntroDurationSeconds: parseInt(document.getElementById('nis-max').value, 10),
-            ffmpegThreads: parseInt(document.getElementById('nis-threads').value, 10),
-            autoSkipMode: document.getElementById('nis-mode').value,
-            skipKey: document.getElementById('nis-key').value || 's'
-          }),
-          contentType: 'application/json'
-        }).then(function () {
-          document.getElementById('nis-msg').textContent = 'Saved.';
-          load();
-        });
-      };
+                function escapeHtml(value) {
+                    return String(value || '').replace(/[&<>"']/g, function (ch) {
+                        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+                    });
+                }
 
-      document.getElementById('nis-scan').onclick = function () {
-        ApiClient.ajax({
-          type: 'POST',
-          url: ApiClient.getUrl('NativeIntroSkipper/Scan'),
-          data: JSON.stringify({}),
-          contentType: 'application/json'
-        }).then(function () {
-          document.getElementById('nis-msg').textContent = 'Scan started for the selected libraries.';
-        });
-      };
+                function selectedLibraryIds() {
+                    var ids = [];
+                    Array.prototype.forEach.call(document.querySelectorAll('#nis-libraries [data-lib]'), function (box) {
+                        if (box.checked) ids.push(box.getAttribute('data-lib'));
+                    });
+                    return ids;
+                }
 
-      load();
-    })();
-  </script>
+                function timeToTicks(value) {
+                    var parts = String(value || '03:00').split(':');
+                    var hours = parseInt(parts[0], 10) || 0;
+                    var minutes = parseInt(parts[1], 10) || 0;
+                    return ((hours * 3600) + (minutes * 60)) * 10000000;
+                }
+
+                function updateScheduledScan(scanStartTime) {
+                    return ApiClient.getJSON(ApiClient.getUrl('ScheduledTasks')).then(function (tasks) {
+                        var task = (tasks || []).filter(function (row) { return row.Key === 'NativeIntroSkipperScan'; })[0];
+                        if (!task) return null;
+                        return ApiClient.ajax({
+                            type: 'POST',
+                            url: ApiClient.getUrl('ScheduledTasks/' + task.Id + '/Triggers'),
+                            data: JSON.stringify([{ Type: 'DailyTrigger', TimeOfDayTicks: timeToTicks(scanStartTime) }]),
+                            contentType: 'application/json'
+                        });
+                    });
+                }
+
+                function load() {
+                    Dashboard.showLoadingMsg();
+                    Promise.all([
+                        ApiClient.getJSON(ApiClient.getUrl('NativeIntroSkipper/Libraries')),
+                        ApiClient.getJSON(ApiClient.getUrl('NativeIntroSkipper/Configuration')),
+                        ApiClient.getJSON(ApiClient.getUrl('NativeIntroSkipper/Results'))
+                    ]).then(function (parts) {
+                        var libraries = parts[0] || [];
+                        var config = parts[1] || {};
+                        var results = parts[2] || [];
+                        document.getElementById('nis-libraries').innerHTML = libraries.map(function (lib) {
+                            return '<div class="checkboxContainer checkboxContainer-withDescription"><label class="emby-checkbox-label">'
+                                + '<input type="checkbox" is="emby-checkbox" data-lib="' + escapeHtml(lib.id) + '"' + (lib.enabled ? ' checked' : '') + ' />'
+                                + '<span>' + escapeHtml(lib.name) + '</span></label></div>';
+                        }).join('') || '<p>No se encontraron bibliotecas de series.</p>';
+                        document.getElementById('nis-start').value = config.analysisStartSeconds == null ? 0 : config.analysisStartSeconds;
+                        document.getElementById('nis-duration').value = config.analysisDurationMinutes || 10;
+                        document.getElementById('nis-scan-time').value = config.scanStartTime || '03:00';
+                        document.getElementById('nis-min').value = config.minIntroDurationSeconds || 15;
+                        document.getElementById('nis-max').value = config.maxIntroDurationSeconds || 180;
+                        document.getElementById('nis-threads').value = config.ffmpegThreads || 2;
+                        document.getElementById('nis-mode').value = config.autoSkipMode || 'button';
+                        document.getElementById('nis-key').value = config.skipKey || 's';
+                        renderResults(results);
+                        Dashboard.hideLoadingMsg();
+                    }).catch(function () {
+                        document.getElementById('nis-msg').textContent = 'No se pudo cargar la configuración.';
+                        Dashboard.hideLoadingMsg();
+                    });
+                }
+
+                function renderResults(results) {
+                    var root = document.getElementById('nis-results');
+                    if (!results.length) {
+                        root.innerHTML = '<p>Todavía no hay episodios analizados.</p>';
+                        return;
+                    }
+                    root.innerHTML = results.map(function (row) {
+                        var start = row.introStart == null ? '' : row.introStart;
+                        var end = row.introEnd == null ? '' : row.introEnd;
+                        return '<div class="inputContainer">'
+                            + '<strong>' + escapeHtml(row.seriesName) + '</strong> T' + row.seasonNumber + ' · ' + escapeHtml(row.episodeName)
+                            + ' <input data-start="' + escapeHtml(row.episodeId) + '" type="number" step="0.1" value="' + start + '" style="width:5rem" />'
+                            + ' <input data-end="' + escapeHtml(row.episodeId) + '" type="number" step="0.1" value="' + end + '" style="width:5rem" />'
+                            + ' <button is="emby-button" type="button" class="emby-button" data-save="' + escapeHtml(row.episodeId) + '"><span>Guardar</span></button>'
+                            + ' <button is="emby-button" type="button" class="emby-button" data-del="' + escapeHtml(row.episodeId) + '"><span>Borrar</span></button>'
+                            + ' <span>' + escapeHtml(row.status) + '</span></div>';
+                    }).join('');
+                    Array.prototype.forEach.call(root.querySelectorAll('[data-save]'), function (btn) {
+                        btn.onclick = function () {
+                            var id = btn.getAttribute('data-save');
+                            ApiClient.ajax({
+                                type: 'POST',
+                                url: ApiClient.getUrl('NativeIntroSkipper/Episode/' + id),
+                                data: JSON.stringify({
+                                    introStart: parseFloat(document.querySelector('[data-start="' + id + '"]').value),
+                                    introEnd: parseFloat(document.querySelector('[data-end="' + id + '"]').value)
+                                }),
+                                contentType: 'application/json'
+                            }).then(load);
+                        };
+                    });
+                    Array.prototype.forEach.call(root.querySelectorAll('[data-del]'), function (btn) {
+                        btn.onclick = function () {
+                            ApiClient.ajax({
+                                type: 'DELETE',
+                                url: ApiClient.getUrl('NativeIntroSkipper/Episode/' + btn.getAttribute('data-del'))
+                            }).then(load);
+                        };
+                    });
+                }
+
+                page.addEventListener('pageshow', load);
+
+                document.getElementById('nis-save').onclick = function () {
+                    var scanStartTime = document.getElementById('nis-scan-time').value || '03:00';
+                    Dashboard.showLoadingMsg();
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('NativeIntroSkipper/Configuration'),
+                        data: JSON.stringify({
+                            enabledLibraryIds: selectedLibraryIds(),
+                            analysisStartSeconds: parseInt(document.getElementById('nis-start').value, 10) || 0,
+                            analysisDurationMinutes: parseInt(document.getElementById('nis-duration').value, 10),
+                            scanStartTime: scanStartTime,
+                            minIntroDurationSeconds: parseInt(document.getElementById('nis-min').value, 10),
+                            maxIntroDurationSeconds: parseInt(document.getElementById('nis-max').value, 10),
+                            ffmpegThreads: parseInt(document.getElementById('nis-threads').value, 10),
+                            autoSkipMode: document.getElementById('nis-mode').value,
+                            skipKey: document.getElementById('nis-key').value || 's'
+                        }),
+                        contentType: 'application/json'
+                    }).then(function () {
+                        return updateScheduledScan(scanStartTime);
+                    }).then(function () {
+                        document.getElementById('nis-msg').textContent = 'Configuración guardada.';
+                        load();
+                    }).catch(function () {
+                        document.getElementById('nis-msg').textContent = 'No se pudo guardar la configuración.';
+                        Dashboard.hideLoadingMsg();
+                    });
+                };
+
+                document.getElementById('nis-scan').onclick = function () {
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('NativeIntroSkipper/Scan'),
+                        data: JSON.stringify({}),
+                        contentType: 'application/json'
+                    }).then(function () {
+                        document.getElementById('nis-msg').textContent = 'Escaneo iniciado para las bibliotecas seleccionadas.';
+                    });
+                };
+            })();
+        </script>
+    </div>
 </body>
 </html>

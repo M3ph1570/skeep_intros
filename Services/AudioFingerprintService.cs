@@ -10,6 +10,8 @@ public sealed class AudioFingerprint
     public uint[] Points { get; init; } = Array.Empty<uint>();
 
     public double SecondsPerPoint { get; init; } = 0.128;
+
+    public double OffsetSeconds { get; init; }
 }
 
 public sealed class AudioFingerprintService
@@ -25,22 +27,64 @@ public sealed class AudioFingerprintService
 
     public async Task<AudioFingerprint?> CreateAsync(string mediaPath, CancellationToken cancellationToken)
     {
+        var start = Math.Clamp(Config.AnalysisStartSeconds, 0, 600);
         var minutes = Math.Clamp(Config.AnalysisDurationMinutes, 1, 60);
         var seconds = minutes * 60;
         var threads = Math.Clamp(Config.FFmpegThreads, 1, 16);
 
-        var fpcalc = FindExecutable("fpcalc");
-        if (fpcalc is not null)
+        var sourcePath = mediaPath;
+        string? extracted = null;
+        try
         {
-            var raw = await RunAsync(fpcalc, $"-raw -length {seconds} \"{mediaPath}\"", cancellationToken).ConfigureAwait(false);
-            var parsed = ParseFpcalc(raw, seconds);
-            if (parsed is not null)
+            if (start > 0)
             {
-                return parsed;
+                extracted = await ExtractWindowAsync(mediaPath, start, seconds, threads, cancellationToken).ConfigureAwait(false);
+                if (extracted is not null)
+                {
+                    sourcePath = extracted;
+                }
+            }
+
+            var fpcalc = FindExecutable("fpcalc");
+            if (fpcalc is not null)
+            {
+                var length = extracted is null && start > 0 ? start + seconds : seconds;
+                var raw = await RunAsync(fpcalc, $"-raw -length {length} \"{sourcePath}\"", cancellationToken).ConfigureAwait(false);
+                var parsed = ParseFpcalc(raw, length);
+                if (parsed is not null)
+                {
+                    if (extracted is null && start > 0)
+                    {
+                        parsed = TrimFingerprint(parsed, start, seconds);
+                    }
+
+                    if (parsed is not null)
+                    {
+                        return WithOffset(parsed, start);
+                    }
+                }
+            }
+
+            var pcm = await CreatePcmFingerprintAsync(sourcePath, extracted is null && start > 0 ? start + seconds : seconds, threads, cancellationToken).ConfigureAwait(false);
+            if (pcm is null)
+            {
+                return null;
+            }
+
+            if (extracted is null && start > 0)
+            {
+                pcm = TrimFingerprint(pcm, start, seconds);
+            }
+
+            return pcm is null ? null : WithOffset(pcm, start);
+        }
+        finally
+        {
+            if (extracted is not null && File.Exists(extracted))
+            {
+                File.Delete(extracted);
             }
         }
-
-        return await CreatePcmFingerprintAsync(mediaPath, seconds, threads, cancellationToken).ConfigureAwait(false);
     }
 
     public (double Start, double End)? FindSharedIntro(AudioFingerprint left, AudioFingerprint right)
@@ -100,7 +144,7 @@ public sealed class AudioFingerprintService
         }
 
         // Use the earlier episode offset as the intro start for this pair.
-        var start = Math.Min(bestLeft, bestRight) * secondsPerPoint;
+        var start = (Math.Min(bestLeft, bestRight) * secondsPerPoint) + left.OffsetSeconds;
         var end = start + (bestLength * secondsPerPoint);
         if (end - start < minSeconds || end - start > maxSeconds + 5)
         {
@@ -108,6 +152,55 @@ public sealed class AudioFingerprintService
         }
 
         return (start, end);
+    }
+
+    private async Task<string?> ExtractWindowAsync(string mediaPath, int startSeconds, int durationSeconds, int threads, CancellationToken cancellationToken)
+    {
+        var ffmpeg = FindFfmpeg();
+        if (ffmpeg is null)
+        {
+            return null;
+        }
+
+        var temp = Path.Combine(Path.GetTempPath(), "nis-win-" + Guid.NewGuid().ToString("N") + ".wav");
+        var args = $"-hide_banner -nostdin -threads {threads} -ss {startSeconds} -t {durationSeconds} -i \"{mediaPath}\" -vn -ac 1 -ar 11025 \"{temp}\"";
+        await RunAsync(ffmpeg, args, cancellationToken).ConfigureAwait(false);
+        return File.Exists(temp) ? temp : null;
+    }
+
+    private static AudioFingerprint WithOffset(AudioFingerprint fingerprint, int startSeconds)
+        => new()
+        {
+            Points = fingerprint.Points,
+            SecondsPerPoint = fingerprint.SecondsPerPoint,
+            OffsetSeconds = startSeconds
+        };
+
+    private static AudioFingerprint? TrimFingerprint(AudioFingerprint fingerprint, int startSeconds, int durationSeconds)
+    {
+        if (fingerprint.SecondsPerPoint <= 0)
+        {
+            return null;
+        }
+
+        var skip = Math.Max(0, (int)Math.Round(startSeconds / fingerprint.SecondsPerPoint));
+        var take = Math.Max(16, (int)Math.Round(durationSeconds / fingerprint.SecondsPerPoint));
+        if (skip >= fingerprint.Points.Length)
+        {
+            return null;
+        }
+
+        var points = fingerprint.Points.Skip(skip).Take(take).ToArray();
+        if (points.Length < 16)
+        {
+            return null;
+        }
+
+        return new AudioFingerprint
+        {
+            Points = points,
+            SecondsPerPoint = fingerprint.SecondsPerPoint
+        };
     }
 
     private async Task<AudioFingerprint?> CreatePcmFingerprintAsync(string mediaPath, int seconds, int threads, CancellationToken cancellationToken)
