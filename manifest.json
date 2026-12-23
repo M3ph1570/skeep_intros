@@ -6,14 +6,15 @@
     "owner": "M3ph1570",
     "overview": "Series-only intro detection and skip.",
     "category": "General",
+    "imageUrl": "https://raw.githubusercontent.com/M3ph1570/skeep_intros/main/images/logo.png",
     "versions": [
       {
-        "version": "1.0.0.0",
-        "changelog": "Initial release.",
+        "version": "1.0.3.0",
+        "changelog": "Publish a repository catalog entry with plugin image and package checksum.",
         "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/M3ph1570/skeep_intros/releases/download/v1.0.0.0/nativeintroskipper_1.0.0.0.zip",
-        "checksum": "00000000000000000000000000000000",
-        "timestamp": "2026-12-20T00:00:00Z"
+        "sourceUrl": "https://github.com/M3ph1570/skeep_intros/releases/download/v1.0.3.0/nativeintroskipper_1.0.3.0.zip",
+        "checksum": "8ddcadb6e01b364d2471fb37c52b2d3a",
+        "timestamp": "2026-12-23T00:40:00Z"
       }
     ]
   }

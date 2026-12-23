@@ -121,7 +121,7 @@ Copy `publish/Jellyfin.Plugin.NativeIntroSkipper.dll` into a folder under the Je
 2. Add `https://raw.githubusercontent.com/M3ph1570/skeep_intros/main/manifest.json`.
 3. Install **Native Intro Skipper** from the catalog and restart Jellyfin.
 
-Tagged releases are built by `.github/workflows/release.yml`. The workflow publishes the DLL, creates the zip, writes the MD5 checksum, and updates `manifest.json`.
+The catalog image comes from `imageUrl` in `manifest.json`, which points to `images/logo.png` on `main`. Tagged releases are built by `.github/workflows/release.yml`. The workflow publishes the DLL, creates the zip, writes the MD5 checksum, and updates `manifest.json`.
 
 ### License
 
@@ -242,7 +242,7 @@ Copie `publish/Jellyfin.Plugin.NativeIntroSkipper.dll` a una carpeta del directo
 2. Agregue `https://raw.githubusercontent.com/M3ph1570/skeep_intros/main/manifest.json`.
 3. Instale **Native Intro Skipper** desde el catálogo y reinicie Jellyfin.
 
-Las publicaciones etiquetadas las construye `.github/workflows/release.yml`. El flujo publica la DLL, genera el zip, calcula el MD5 y actualiza `manifest.json`.
+La imagen del catálogo sale de `imageUrl` en `manifest.json`, que apunta a `images/logo.png` en `main`. Las publicaciones etiquetadas las construye `.github/workflows/release.yml`. El flujo publica la DLL, genera el zip, calcula el MD5 y actualiza `manifest.json`.
 
 ### Licencia
 
